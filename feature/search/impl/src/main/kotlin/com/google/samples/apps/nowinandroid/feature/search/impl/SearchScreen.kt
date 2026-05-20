@@ -52,7 +52,9 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -87,6 +89,7 @@ import com.google.samples.apps.nowinandroid.core.designsystem.icon.NiaIcons
 import com.google.samples.apps.nowinandroid.core.designsystem.theme.NiaTheme
 import com.google.samples.apps.nowinandroid.core.model.data.FollowableTopic
 import com.google.samples.apps.nowinandroid.core.model.data.UserNewsResource
+import com.google.samples.apps.nowinandroid.core.ui.BookmarkNoteDialog
 import com.google.samples.apps.nowinandroid.core.ui.DevicePreviews
 import com.google.samples.apps.nowinandroid.core.ui.InterestsItem
 import com.google.samples.apps.nowinandroid.core.ui.NewsFeedUiState.Success
@@ -106,6 +109,32 @@ internal fun SearchScreen(
     val recentSearchQueriesUiState by searchViewModel.recentSearchQueriesUiState.collectAsStateWithLifecycle()
     val searchResultUiState by searchViewModel.searchResultUiState.collectAsStateWithLifecycle()
     val searchQuery by searchViewModel.searchQuery.collectAsStateWithLifecycle()
+
+    var noteRequest by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(searchViewModel) {
+        searchViewModel.bookmarkNoteRequests.collect { id ->
+            noteRequest = id
+        }
+    }
+
+    noteRequest?.let { id ->
+        val title = (searchResultUiState as? SearchResultUiState.Success)
+            ?.newsResources
+            ?.firstOrNull { it.id == id }
+            ?.title
+            ?: "Add note"
+
+        BookmarkNoteDialog(
+            title = title,
+            initialValue = "",
+            onDismiss = { noteRequest = null },
+            onSave = { note ->
+                searchViewModel.setBookmarkNote(id, note)
+                noteRequest = null
+            },
+        )
+    }
+
     SearchScreen(
         modifier = modifier,
         searchQuery = searchQuery,

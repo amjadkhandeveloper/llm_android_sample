@@ -34,6 +34,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -46,6 +48,9 @@ class TopicViewModel @AssistedInject constructor(
     userNewsResourceRepository: UserNewsResourceRepository,
     @Assisted val topicId: String,
 ) : ViewModel() {
+
+    private val _bookmarkNoteRequests = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val bookmarkNoteRequests = _bookmarkNoteRequests.asSharedFlow()
     val topicUiState: StateFlow<TopicUiState> = topicUiState(
         topicId = topicId,
         userDataRepository = userDataRepository,
@@ -77,6 +82,15 @@ class TopicViewModel @AssistedInject constructor(
     fun bookmarkNews(newsResourceId: String, bookmarked: Boolean) {
         viewModelScope.launch {
             userDataRepository.setNewsResourceBookmarked(newsResourceId, bookmarked)
+            if (bookmarked) {
+                _bookmarkNoteRequests.tryEmit(newsResourceId)
+            }
+        }
+    }
+
+    fun setBookmarkNote(newsResourceId: String, note: String?) {
+        viewModelScope.launch {
+            userDataRepository.setNewsResourceBookmarkNote(newsResourceId, note)
         }
     }
 

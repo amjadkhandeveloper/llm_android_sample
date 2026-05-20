@@ -33,11 +33,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -50,6 +52,9 @@ class ForYouViewModel @Inject constructor(
     userNewsResourceRepository: UserNewsResourceRepository,
     getFollowableTopics: GetFollowableTopicsUseCase,
 ) : ViewModel() {
+
+    private val _bookmarkNoteRequests = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val bookmarkNoteRequests = _bookmarkNoteRequests.asSharedFlow()
 
     private val shouldShowOnboarding: Flow<Boolean> =
         userDataRepository.userData.map { !it.shouldHideOnboarding }
@@ -118,6 +123,15 @@ class ForYouViewModel @Inject constructor(
     fun updateNewsResourceSaved(newsResourceId: String, isChecked: Boolean) {
         viewModelScope.launch {
             userDataRepository.setNewsResourceBookmarked(newsResourceId, isChecked)
+            if (isChecked) {
+                _bookmarkNoteRequests.tryEmit(newsResourceId)
+            }
+        }
+    }
+
+    fun setBookmarkNote(newsResourceId: String, note: String?) {
+        viewModelScope.launch {
+            userDataRepository.setNewsResourceBookmarkNote(newsResourceId, note)
         }
     }
 

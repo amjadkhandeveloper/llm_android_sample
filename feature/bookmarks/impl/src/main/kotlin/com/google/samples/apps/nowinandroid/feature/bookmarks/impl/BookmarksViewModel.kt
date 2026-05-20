@@ -23,17 +23,32 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.samples.apps.nowinandroid.core.data.repository.UserDataRepository
 import com.google.samples.apps.nowinandroid.core.data.repository.UserNewsResourceRepository
+import com.google.samples.apps.nowinandroid.core.model.data.UserData
 import com.google.samples.apps.nowinandroid.core.model.data.UserNewsResource
-import com.google.samples.apps.nowinandroid.core.ui.NewsFeedUiState
-import com.google.samples.apps.nowinandroid.core.ui.NewsFeedUiState.Loading
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+data class BookmarkedNewsResource(
+    val userNewsResource: UserNewsResource,
+    val note: String?,
+)
+
+data class RemovedBookmark(
+    val newsResourceId: String,
+    val note: String?,
+)
+
+sealed interface BookmarksFeedUiState {
+    data object Loading : BookmarksFeedUiState
+    data class Success(val feed: List<BookmarkedNewsResource>) : BookmarksFeedUiState
+}
 
 @HiltViewModel
 class BookmarksViewModel @Inject constructor(
@@ -41,24 +56,82 @@ class BookmarksViewModel @Inject constructor(
     userNewsResourceRepository: UserNewsResourceRepository,
 ) : ViewModel() {
 
-    var shouldDisplayUndoBookmark by mutableStateOf(false)
-    private var lastRemovedBookmarkId: String? = null
+    var isSelectionMode by mutableStateOf(false)
+        private set
 
-    val feedUiState: StateFlow<NewsFeedUiState> =
+    var selectedIds by mutableStateOf<Set<String>>(emptySet())
+        private set
+
+    var shouldDisplayUndoBookmark by mutableStateOf(false)
+        private set
+
+    private var lastRemoved: List<RemovedBookmark> = emptyList()
+
+    val feedUiState: StateFlow<BookmarksFeedUiState> =
         userNewsResourceRepository.observeAllBookmarked()
-            .map<List<UserNewsResource>, NewsFeedUiState>(NewsFeedUiState::Success)
-            .onStart { emit(Loading) }
+            .combine(userDataRepository.userData.map { it.bookmarkedNewsResourceNotes }) { bookmarked, notes ->
+                bookmarked.map { userNews ->
+                    BookmarkedNewsResource(
+                        userNewsResource = userNews,
+                        note = notes[userNews.id],
+                    )
+                }
+            }
+            .map<List<BookmarkedNewsResource>, BookmarksFeedUiState>(BookmarksFeedUiState::Success)
+            .onStart { emit(BookmarksFeedUiState.Loading) }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5_000),
-                initialValue = Loading,
+                initialValue = BookmarksFeedUiState.Loading,
             )
 
-    fun removeFromSavedResources(newsResourceId: String) {
+    fun enterSelectionMode(initialSelectedId: String? = null) {
+        isSelectionMode = true
+        selectedIds = initialSelectedId?.let { setOf(it) } ?: emptySet()
+    }
+
+    fun exitSelectionMode() {
+        isSelectionMode = false
+        selectedIds = emptySet()
+    }
+
+    fun toggleSelected(newsResourceId: String) {
+        selectedIds = if (newsResourceId in selectedIds) {
+            selectedIds - newsResourceId
+        } else {
+            selectedIds + newsResourceId
+        }
+    }
+
+    fun selectAll(ids: Set<String>) {
+        selectedIds = ids
+    }
+
+    fun removeFromBookmarks(newsResourceId: String, note: String?) {
         viewModelScope.launch {
             shouldDisplayUndoBookmark = true
-            lastRemovedBookmarkId = newsResourceId
+            lastRemoved = listOf(RemovedBookmark(newsResourceId = newsResourceId, note = note))
             userDataRepository.setNewsResourceBookmarked(newsResourceId, false)
+        }
+    }
+
+    fun removeSelected(feed: List<BookmarkedNewsResource>) {
+        viewModelScope.launch {
+            val toRemove = feed.filter { it.userNewsResource.id in selectedIds }
+            if (toRemove.isEmpty()) return@launch
+
+            shouldDisplayUndoBookmark = true
+            lastRemoved = toRemove.map {
+                RemovedBookmark(
+                    newsResourceId = it.userNewsResource.id,
+                    note = it.note,
+                )
+            }
+            userDataRepository.setNewsResourcesBookmarked(
+                newsResourceIds = toRemove.map { it.userNewsResource.id }.toSet(),
+                bookmarked = false,
+            )
+            exitSelectionMode()
         }
     }
 
@@ -70,8 +143,20 @@ class BookmarksViewModel @Inject constructor(
 
     fun undoBookmarkRemoval() {
         viewModelScope.launch {
-            lastRemovedBookmarkId?.let {
-                userDataRepository.setNewsResourceBookmarked(it, true)
+            val removed = lastRemoved
+            if (removed.isEmpty()) return@launch
+
+            userDataRepository.setNewsResourcesBookmarked(
+                newsResourceIds = removed.map { it.newsResourceId }.toSet(),
+                bookmarked = true,
+            )
+            removed.forEach { item ->
+                if (!item.note.isNullOrBlank()) {
+                    userDataRepository.setNewsResourceBookmarkNote(
+                        newsResourceId = item.newsResourceId,
+                        note = item.note,
+                    )
+                }
             }
         }
         clearUndoState()
@@ -79,6 +164,12 @@ class BookmarksViewModel @Inject constructor(
 
     fun clearUndoState() {
         shouldDisplayUndoBookmark = false
-        lastRemovedBookmarkId = null
+        lastRemoved = emptyList()
+    }
+
+    fun setBookmarkNote(newsResourceId: String, note: String?) {
+        viewModelScope.launch {
+            userDataRepository.setNewsResourceBookmarkNote(newsResourceId, note)
+        }
     }
 }

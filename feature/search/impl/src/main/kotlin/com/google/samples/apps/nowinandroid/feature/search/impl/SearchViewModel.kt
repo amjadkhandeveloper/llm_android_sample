@@ -31,6 +31,8 @@ import com.google.samples.apps.nowinandroid.core.model.data.UserSearchResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -49,6 +51,9 @@ class SearchViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val analyticsHelper: AnalyticsHelper,
 ) : ViewModel() {
+
+    private val _bookmarkNoteRequests = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val bookmarkNoteRequests = _bookmarkNoteRequests.asSharedFlow()
 
     val searchQuery = savedStateHandle.getStateFlow(key = SEARCH_QUERY, initialValue = "")
 
@@ -118,6 +123,15 @@ class SearchViewModel @Inject constructor(
     fun setNewsResourceBookmarked(newsResourceId: String, isChecked: Boolean) {
         viewModelScope.launch {
             userDataRepository.setNewsResourceBookmarked(newsResourceId, isChecked)
+            if (isChecked) {
+                _bookmarkNoteRequests.tryEmit(newsResourceId)
+            }
+        }
+    }
+
+    fun setBookmarkNote(newsResourceId: String, note: String?) {
+        viewModelScope.launch {
+            userDataRepository.setNewsResourceBookmarkNote(newsResourceId, note)
         }
     }
 

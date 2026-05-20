@@ -50,6 +50,17 @@ internal class OfflineFirstUserDataRepository @Inject constructor(
         )
     }
 
+    override suspend fun setNewsResourceBookmarkNote(newsResourceId: String, note: String?) {
+        // Analytics: not logged (personal user input).
+        niaPreferencesDataSource.setNewsResourceBookmarkNote(newsResourceId, note)
+    }
+
+    override suspend fun setNewsResourcesBookmarked(newsResourceIds: Set<String>, bookmarked: Boolean) {
+        newsResourceIds.forEach { id ->
+            setNewsResourceBookmarked(id, bookmarked)
+        }
+    }
+
     override suspend fun setNewsResourceViewed(newsResourceId: String, viewed: Boolean) =
         niaPreferencesDataSource.setNewsResourceViewed(newsResourceId, viewed)
 

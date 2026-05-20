@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.filterNotNull
 
 val emptyUserData = UserData(
     bookmarkedNewsResources = emptySet(),
+    bookmarkedNewsResourceNotes = emptyMap(),
     viewedNewsResources = emptySet(),
     followedTopics = emptySet(),
     themeBrand = ThemeBrand.DEFAULT,
@@ -69,8 +70,35 @@ class TestUserDataRepository : UserDataRepository {
                 current.bookmarkedNewsResources - newsResourceId
             }
 
-            _userData.tryEmit(current.copy(bookmarkedNewsResources = bookmarkedNews))
+            val updatedNotes = if (bookmarked) {
+                current.bookmarkedNewsResourceNotes
+            } else {
+                current.bookmarkedNewsResourceNotes - newsResourceId
+            }
+
+            _userData.tryEmit(
+                current.copy(
+                    bookmarkedNewsResources = bookmarkedNews,
+                    bookmarkedNewsResourceNotes = updatedNotes,
+                ),
+            )
         }
+    }
+
+    override suspend fun setNewsResourceBookmarkNote(newsResourceId: String, note: String?) {
+        currentUserData.let { current ->
+            val trimmed = note?.trim().orEmpty()
+            val updatedNotes = if (trimmed.isEmpty()) {
+                current.bookmarkedNewsResourceNotes - newsResourceId
+            } else {
+                current.bookmarkedNewsResourceNotes + (newsResourceId to trimmed)
+            }
+            _userData.tryEmit(current.copy(bookmarkedNewsResourceNotes = updatedNotes))
+        }
+    }
+
+    override suspend fun setNewsResourcesBookmarked(newsResourceIds: Set<String>, bookmarked: Boolean) {
+        newsResourceIds.forEach { id -> setNewsResourceBookmarked(id, bookmarked) }
     }
 
     override suspend fun setNewsResourceViewed(newsResourceId: String, viewed: Boolean) {

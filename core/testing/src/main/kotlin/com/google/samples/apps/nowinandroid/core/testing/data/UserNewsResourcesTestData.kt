@@ -30,6 +30,9 @@ import kotlinx.datetime.toInstant
 
 val userNewsResourcesTestData: List<UserNewsResource> = UserData(
     bookmarkedNewsResources = setOf("1", "4"),
+    bookmarkedNewsResourceNotes = mapOf(
+        "1" to "Try this later",
+    ),
     viewedNewsResources = setOf("1", "2", "4"),
     followedTopics = emptySet(),
     themeBrand = ThemeBrand.ANDROID,

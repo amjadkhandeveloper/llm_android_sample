@@ -33,6 +33,7 @@ class NiaPreferencesDataSource @Inject constructor(
         .map {
             UserData(
                 bookmarkedNewsResources = it.bookmarkedNewsResourceIdsMap.keys,
+                bookmarkedNewsResourceNotes = it.bookmarkedNewsResourceNotesMap,
                 viewedNewsResources = it.viewedNewsResourceIdsMap.keys,
                 followedTopics = it.followedTopicIdsMap.keys,
                 themeBrand = when (it.themeBrand) {
@@ -128,6 +129,24 @@ class NiaPreferencesDataSource @Inject constructor(
                         bookmarkedNewsResourceIds.put(newsResourceId, true)
                     } else {
                         bookmarkedNewsResourceIds.remove(newsResourceId)
+                        bookmarkedNewsResourceNotes.remove(newsResourceId)
+                    }
+                }
+            }
+        } catch (ioException: IOException) {
+            Log.e("NiaPreferences", "Failed to update user preferences", ioException)
+        }
+    }
+
+    suspend fun setNewsResourceBookmarkNote(newsResourceId: String, note: String?) {
+        val trimmed = note?.trim().orEmpty()
+        try {
+            userPreferences.updateData {
+                it.copy {
+                    if (trimmed.isEmpty()) {
+                        bookmarkedNewsResourceNotes.remove(newsResourceId)
+                    } else {
+                        bookmarkedNewsResourceNotes.put(newsResourceId, trimmed)
                     }
                 }
             }

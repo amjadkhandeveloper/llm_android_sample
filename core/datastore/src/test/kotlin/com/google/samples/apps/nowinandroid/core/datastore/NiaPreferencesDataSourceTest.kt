@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -85,5 +86,34 @@ class NiaPreferencesDataSourceTest {
     fun userShouldUseDynamicColorIsTrueWhenSet() = testScope.runTest {
         subject.setDynamicColorPreference(true)
         assertTrue(subject.userData.first().useDynamicColor)
+    }
+
+    @Test
+    fun setNewsResourceBookmarkNote_persistsTrimmedNote() = testScope.runTest {
+        subject.setNewsResourceBookmarkNote("1", "  Read later  ")
+
+        assertEquals(
+            mapOf("1" to "Read later"),
+            subject.userData.first().bookmarkedNewsResourceNotes,
+        )
+    }
+
+    @Test
+    fun setNewsResourceBookmarkNote_blankOrWhitespace_removesNote() = testScope.runTest {
+        subject.setNewsResourceBookmarkNote("1", "Note")
+        subject.setNewsResourceBookmarkNote("1", "   ")
+
+        assertTrue(subject.userData.first().bookmarkedNewsResourceNotes.isEmpty())
+    }
+
+    @Test
+    fun setNewsResourceBookmarked_false_removesAssociatedNote() = testScope.runTest {
+        subject.setNewsResourceBookmarked("1", true)
+        subject.setNewsResourceBookmarkNote("1", "Note")
+        subject.setNewsResourceBookmarked("1", false)
+
+        val userData = subject.userData.first()
+        assertFalse("1" in userData.bookmarkedNewsResources)
+        assertTrue(userData.bookmarkedNewsResourceNotes.isEmpty())
     }
 }

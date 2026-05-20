@@ -60,6 +60,7 @@ class OfflineFirstUserDataRepositoryTest {
             assertEquals(
                 UserData(
                     bookmarkedNewsResources = emptySet(),
+                    bookmarkedNewsResourceNotes = emptyMap(),
                     viewedNewsResources = emptySet(),
                     followedTopics = emptySet(),
                     themeBrand = ThemeBrand.DEFAULT,
@@ -255,5 +256,20 @@ class OfflineFirstUserDataRepositoryTest {
 
             subject.setFollowedTopicIds(emptySet())
             assertFalse(subject.userData.first().shouldHideOnboarding)
+        }
+
+    @Test
+    fun offlineFirstUserDataRepository_bookmarkNote_delegates_to_nia_preferences() =
+        testScope.runTest {
+            subject.setNewsResourceBookmarkNote(newsResourceId = "0", note = "Later")
+
+            assertEquals(
+                mapOf("0" to "Later"),
+                subject.userData.map { it.bookmarkedNewsResourceNotes }.first(),
+            )
+            assertEquals(
+                niaPreferencesDataSource.userData.map { it.bookmarkedNewsResourceNotes }.first(),
+                subject.userData.map { it.bookmarkedNewsResourceNotes }.first(),
+            )
         }
 }

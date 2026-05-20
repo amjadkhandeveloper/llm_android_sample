@@ -65,6 +65,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -96,6 +99,7 @@ import com.google.samples.apps.nowinandroid.core.designsystem.component.scrollba
 import com.google.samples.apps.nowinandroid.core.designsystem.icon.NiaIcons
 import com.google.samples.apps.nowinandroid.core.designsystem.theme.NiaTheme
 import com.google.samples.apps.nowinandroid.core.model.data.UserNewsResource
+import com.google.samples.apps.nowinandroid.core.ui.BookmarkNoteDialog
 import com.google.samples.apps.nowinandroid.core.ui.DevicePreviews
 import com.google.samples.apps.nowinandroid.core.ui.NewsFeedUiState
 import com.google.samples.apps.nowinandroid.core.ui.TrackScreenViewEvent
@@ -115,6 +119,31 @@ fun ForYouScreen(
     val feedState by viewModel.feedState.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
     val deepLinkedUserNewsResource by viewModel.deepLinkedNewsResource.collectAsStateWithLifecycle()
+
+    var noteRequest by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(viewModel) {
+        viewModel.bookmarkNoteRequests.collect { id ->
+            noteRequest = id
+        }
+    }
+
+    noteRequest?.let { id ->
+        val title = (feedState as? NewsFeedUiState.Success)
+            ?.feed
+            ?.firstOrNull { it.id == id }
+            ?.title
+            ?: "Add note"
+
+        BookmarkNoteDialog(
+            title = title,
+            initialValue = "",
+            onDismiss = { noteRequest = null },
+            onSave = { note ->
+                viewModel.setBookmarkNote(id, note)
+                noteRequest = null
+            },
+        )
+    }
 
     ForYouScreen(
         isSyncing = isSyncing,

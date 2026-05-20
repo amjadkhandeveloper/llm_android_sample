@@ -34,8 +34,8 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.testing.TestLifecycleOwner
+import com.google.samples.apps.nowinandroid.core.model.data.UserNewsResource
 import com.google.samples.apps.nowinandroid.core.testing.data.userNewsResourcesTestData
-import com.google.samples.apps.nowinandroid.core.ui.NewsFeedUiState
 import com.google.samples.apps.nowinandroid.feature.bookmarks.api.R
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -51,13 +51,26 @@ class BookmarksScreenTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
+    private fun bookmarkedSuccess(
+        resources: List<UserNewsResource>,
+        notes: Map<String, String> = emptyMap(),
+    ) = BookmarksFeedUiState.Success(
+        resources.map { resource ->
+            BookmarkedNewsResource(
+                userNewsResource = resource,
+                note = notes[resource.id],
+            )
+        },
+    )
+
     @Test
     fun loading_showsLoadingSpinner() {
         composeTestRule.setContent {
             BookmarksScreen(
-                feedState = NewsFeedUiState.Loading,
+                feedState = BookmarksFeedUiState.Loading,
                 onShowSnackbar = { _, _ -> false },
-                removeFromBookmarks = {},
+                removeFromBookmarks = { _, _ -> },
+                removeSelected = {},
                 onTopicClick = {},
                 onNewsResourceViewed = {},
             )
@@ -74,11 +87,10 @@ class BookmarksScreenTest {
     fun feed_whenHasBookmarks_showsBookmarks() {
         composeTestRule.setContent {
             BookmarksScreen(
-                feedState = NewsFeedUiState.Success(
-                    userNewsResourcesTestData.take(2),
-                ),
+                feedState = bookmarkedSuccess(userNewsResourcesTestData.take(2)),
                 onShowSnackbar = { _, _ -> false },
-                removeFromBookmarks = {},
+                removeFromBookmarks = { _, _ -> },
+                removeSelected = {},
                 onTopicClick = {},
                 onNewsResourceViewed = {},
             )
@@ -110,19 +122,76 @@ class BookmarksScreenTest {
     }
 
     @Test
-    fun feed_whenRemovingBookmark_removesBookmark() {
-        var removeFromBookmarksCalled = false
+    fun feed_whenHasBookmarkNote_showsNote() {
+        val resource = userNewsResourcesTestData[0]
 
         composeTestRule.setContent {
             BookmarksScreen(
-                feedState = NewsFeedUiState.Success(
-                    userNewsResourcesTestData.take(2),
+                feedState = bookmarkedSuccess(
+                    resources = listOf(resource),
+                    notes = mapOf(resource.id to "Try this later"),
                 ),
                 onShowSnackbar = { _, _ -> false },
-                removeFromBookmarks = { newsResourceId ->
-                    assertEquals(userNewsResourcesTestData[0].id, newsResourceId)
-                    removeFromBookmarksCalled = true
+                removeFromBookmarks = { _, _ -> },
+                removeSelected = {},
+                onTopicClick = {},
+                onNewsResourceViewed = {},
+            )
+        }
+
+        composeTestRule
+            .onNodeWithText("Try this later")
+            .assertExists()
+    }
+
+    @Test
+    fun selectionMode_showsCancelAndSelectedCount() {
+        composeTestRule.setContent {
+            BookmarksScreen(
+                feedState = bookmarkedSuccess(userNewsResourcesTestData.take(1)),
+                onShowSnackbar = { _, _ -> false },
+                removeFromBookmarks = { _, _ -> },
+                removeSelected = {},
+                onTopicClick = {},
+                onNewsResourceViewed = {},
+                isSelectionMode = true,
+                selectedIds = setOf(userNewsResourcesTestData[0].id),
+            )
+        }
+
+        composeTestRule
+            .onNodeWithText(
+                composeTestRule.activity.getString(R.string.feature_bookmarks_api_cancel),
+            )
+            .assertExists()
+
+        composeTestRule
+            .onNodeWithText(
+                composeTestRule.activity.getString(
+                    R.string.feature_bookmarks_api_selected_count,
+                    1,
+                ),
+            )
+            .assertExists()
+    }
+
+    @Test
+    fun feed_whenRemovingBookmark_removesBookmark() {
+        var removedId: String? = null
+        var removedNote: String? = null
+
+        composeTestRule.setContent {
+            BookmarksScreen(
+                feedState = bookmarkedSuccess(
+                    resources = userNewsResourcesTestData.take(2),
+                    notes = mapOf(userNewsResourcesTestData[0].id to "Try this later"),
+                ),
+                onShowSnackbar = { _, _ -> false },
+                removeFromBookmarks = { newsResourceId, note ->
+                    removedId = newsResourceId
+                    removedNote = note
                 },
+                removeSelected = {},
                 onTopicClick = {},
                 onNewsResourceViewed = {},
             )
@@ -145,16 +214,18 @@ class BookmarksScreenTest {
             .onFirst()
             .performClick()
 
-        assertTrue(removeFromBookmarksCalled)
+        assertEquals(userNewsResourcesTestData[0].id, removedId)
+        assertEquals("Try this later", removedNote)
     }
 
     @Test
     fun feed_whenHasNoBookmarks_showsEmptyState() {
         composeTestRule.setContent {
             BookmarksScreen(
-                feedState = NewsFeedUiState.Success(emptyList()),
+                feedState = BookmarksFeedUiState.Success(emptyList()),
                 onShowSnackbar = { _, _ -> false },
-                removeFromBookmarks = {},
+                removeFromBookmarks = { _, _ -> },
+                removeSelected = {},
                 onTopicClick = {},
                 onNewsResourceViewed = {},
             )
@@ -181,9 +252,10 @@ class BookmarksScreenTest {
         composeTestRule.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides testLifecycleOwner) {
                 BookmarksScreen(
-                    feedState = NewsFeedUiState.Success(emptyList()),
+                    feedState = BookmarksFeedUiState.Success(emptyList()),
                     onShowSnackbar = { _, _ -> false },
-                    removeFromBookmarks = {},
+                    removeFromBookmarks = { _, _ -> },
+                    removeSelected = {},
                     onTopicClick = {},
                     onNewsResourceViewed = {},
                     clearUndoState = {

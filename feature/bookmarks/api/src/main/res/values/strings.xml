@@ -21,4 +21,9 @@
     <string name="feature_bookmarks_api_empty_description">Updates you save will be stored here\nto read later</string>
     <string name="feature_bookmarks_api_removed">Bookmark removed</string>
     <string name="feature_bookmarks_api_undo">UNDO</string>
+    <string name="feature_bookmarks_api_edit">Bookmark edit</string>
+    <string name="feature_bookmarks_api_cancel">Cancel</string>
+    <string name="feature_bookmarks_api_select_all">Select all</string>
+    <string name="feature_bookmarks_api_remove">Remove</string>
+    <string name="feature_bookmarks_api_selected_count">%1$d selected</string>
 </resources>

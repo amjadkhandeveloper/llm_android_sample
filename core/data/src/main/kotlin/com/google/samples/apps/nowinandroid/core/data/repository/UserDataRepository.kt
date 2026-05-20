@@ -44,6 +44,18 @@ interface UserDataRepository {
     suspend fun setNewsResourceBookmarked(newsResourceId: String, bookmarked: Boolean)
 
     /**
+     * Sets (or clears) the user's bookmark note for a bookmarked news resource.
+     *
+     * Passing `null` or blank clears the note.
+     */
+    suspend fun setNewsResourceBookmarkNote(newsResourceId: String, note: String?)
+
+    /**
+     * Updates the bookmarked status for multiple news resources.
+     */
+    suspend fun setNewsResourcesBookmarked(newsResourceIds: Set<String>, bookmarked: Boolean)
+
+    /**
      * Updates the viewed status for a news resource
      */
     suspend fun setNewsResourceViewed(newsResourceId: String, viewed: Boolean)

@@ -20,6 +20,7 @@ import com.google.samples.apps.nowinandroid.core.data.repository.CompositeUserNe
 import com.google.samples.apps.nowinandroid.core.testing.data.newsResourcesTestData
 import com.google.samples.apps.nowinandroid.core.testing.repository.TestNewsRepository
 import com.google.samples.apps.nowinandroid.core.testing.repository.TestUserDataRepository
+import com.google.samples.apps.nowinandroid.core.testing.repository.emptyUserData
 import com.google.samples.apps.nowinandroid.core.testing.util.MainDispatcherRule
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
@@ -285,14 +286,12 @@ class BookmarksViewModelTest {
 
     @Test
     fun undoBookmarkRemoval_withoutPriorRemoval_doesNotBookmark() = runTest {
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.feedUiState.collect() }
-
-        newsRepository.sendNewsResources(newsResourcesTestData)
+        userDataRepository.setUserData(emptyUserData)
 
         viewModel.undoBookmarkRemoval()
 
         val userData = userDataRepository.userData.first()
         assertTrue(userData.bookmarkedNewsResources.isEmpty())
-        assertNull(userData.bookmarkedNewsResourceNotes[newsResourcesTestData[0].id])
+        assertTrue(userData.bookmarkedNewsResourceNotes.isEmpty())
     }
 }
